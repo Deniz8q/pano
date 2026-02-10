@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gelecek Teknoloji Fen Lisesi - Dijital Pano</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                        mono: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        school: {
+                            dark: '#0f172a',
+                            gold: '#fbbf24',
+                            accent: '#3b82f6',
+                            glass: 'rgba(255, 255, 255, 0.08)'
+                        }
+                    },
+                    animation: {
+                        'slide-left': 'slideLeft 35s linear infinite',
+                        'fade-in': 'fadeIn 0.8s ease-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'slide-in-right': 'slideInRight 0.8s ease-out',
+                        'slide-out-left': 'slideOutLeft 0.8s ease-in'
+                    },
+                    keyframes: {
+                        slideLeft: {
+                            '0%': { transform: 'translateX(100%)' },
+                            '100%': { transform: 'translateX(-100%)' }
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' }
+                        },
+                        slideInRight: {
+                            '0%': { opacity: '0', transform: 'translateX(50px)' },
+                            '100%': { opacity: '1', transform: 'translateX(0)' }
+                        },
+                        slideOutLeft: {
+                            '0%': { opacity: '1', transform: 'translateX(0)' },
+                            '100%': { opacity: '0', transform: 'translateX(-50px)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 1.5rem;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .active-view {
+            display: flex !important;
+            animation: slideInRight 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .view-section {
+            display: none;
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        .exiting-view {
+            animation: slideOutLeft 0.6s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+
+        body {
+            overflow: hidden;
+            cursor: default;
+            user-select: none;
+            background: radial-gradient(circle at top right, #1e293b, #0f172a);
+        }
+
+        .ticker-container {
+            mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+        }
+
+        .nav-button {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .nav-button.active {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            box-shadow: 0 0 25px rgba(59, 130, 246, 0.4);
+            transform: scale(1.05);
+            border-color: transparent;
+        }
+
+        .digit {
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 15px rgba(59, 130, 246, 0.6);
+        }
+        
+        /* Scrollbar Gizleme */
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+    </style>
+</head>
+<body class="bg-school-dark text-white font-sans h-screen flex flex-col overflow-hidden selection:bg-blue-500 selection:text-white">
+
+    <header class="px-8 py-5 flex justify-between items-center z-20 bg-school-dark/50 backdrop-blur-sm border-b border-white/5">
+        <div class="flex items-center gap-6">
+            <div class="w-14 h-14 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(59,130,246,0.3)] rotate-3 hover:rotate-0 transition-all duration-500">
+                <i class="fa-solid fa-atom text-2xl text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-black tracking-tight uppercase bg-clip-text text-transparent bg-gradient-to-r from-white to-white/60">Gelecek Teknoloji Fen Lisesi</h1>
+                <div class="flex gap-4 text-blue-400 text-xs font-bold uppercase tracking-[0.2em] mt-1">
+                    <span>Kodla. Tasarla. Yönet.</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex gap-6 items-center">
+            <div id="weather-panel" class="flex items-center gap-3 text-right">
+                <div>
+                    <div class="text-xl font-bold leading-none">18°C</div>
+                    <div class="text-[9px] text-white/50 uppercase font-bold tracking-wider mt-1">İstanbul / Parçalı Bulutlu</div>
+                </div>
+                <i class="fa-solid fa-cloud text-2xl text-blue-400"></i>
+            </div>
+
+            <div class="h-8 w-px bg-white/10"></div>
+
+            <div class="text-right">
+                <div id="live-time" class="font-mono text-4xl font-bold text-white leading-none digit tracking-tight">00:00</div>
+                <div id="live-date" class="text-[10px] font-bold text-blue-300 uppercase tracking-widest mt-1">1 OCAK 2026</div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow px-8 py-6 relative overflow-hidden w-full">
+        
+        <div id="view-giris" class="view-section active-view w-full h-full flex-col">
+            <div class="grid grid-cols-12 gap-6 h-full">
+                <div class="col-span-8 flex flex-col gap-6 h-full">
+                    <div class="flex-grow-[2] glass-card overflow-hidden relative group rounded-3xl">
+                        <img src="https://images.unsplash.com/photo-1531482615713-2afd69097998?q=80&w=1200&auto=format&fit=crop" class="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105 opacity-60" alt="Teknoloji">
+                        <div class="absolute inset-0 bg-gradient-to-t from-[#0f172a] via-[#0f172a]/40 to-transparent flex flex-col justify-end p-10">
+                            <div class="inline-flex items-center gap-2 px-3 py-1 bg-blue-600/80 backdrop-blur-md text-white text-[10px] font-bold rounded-lg mb-4 uppercase tracking-widest w-fit">
+                                <span class="w-2 h-2 bg-white rounded-full animate-pulse"></span> Manşet
+                            </div>
+                            <h2 class="text-5xl font-black mb-3 leading-tight tracking-tight">Yapay Zeka Zirvesi Başlıyor</h2>
+                            <p class="text-xl text-white/80 max-w-3xl font-light">Bu hafta sonu okulumuzda düzenlenecek Hackathon için kayıtlar Cuma günü sona eriyor. Takımını kur, geleceği kodla.</p>
+                        </div>
+                    </div>
+
+                    <div class="h-32 grid grid-cols-3 gap-6">
+                        <div class="glass-card p-4 flex items-center gap-4 hover:bg-white/5 transition-colors">
+                            <div class="w-10 h-10 rounded-full bg-orange-500/20 text-orange-400 flex items-center justify-center text-lg"><i class="fa-solid fa-utensils"></i></div>
+                            <div>
+                                <div class="text-[10px] uppercase text-white/40 font-bold tracking-wider">Yemekhane</div>
+                                <div class="font-bold text-sm">Köfte & Piyaz</div>
+                            </div>
+                        </div>
+                        <div class="glass-card p-4 flex items-center gap-4 hover:bg-white/5 transition-colors">
+                            <div class="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-lg"><i class="fa-solid fa-flask"></i></div>
+                            <div>
+                                <div class="text-[10px] uppercase text-white/40 font-bold tracking-wider">Laboratuvar</div>
+                                <div class="font-bold text-sm">13:00 - Kimya Deneyi</div>
+                            </div>
+                        </div>
+                        <div class="glass-card p-4 flex items-center gap-4 hover:bg-white/5 transition-colors">
+                            <div class="w-10 h-10 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center text-lg"><i class="fa-solid fa-basketball"></i></div>
+                            <div>
+                                <div class="text-[10px] uppercase text-white/40 font-bold tracking-wider">Spor Salonu</div>
+                                <div class="font-bold text-sm">15:40 - Voleybol Maçı</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-span-4 flex flex-col gap-6 h-full">
+                    <div class="glass-card p-6 rounded-3xl relative overflow-hidden">
+                        <div class="absolute -right-4 -top-4 w-24 h-24 bg-blue-500/20 blur-3xl rounded-full"></div>
+                        <h3 class="text-xs font-bold uppercase tracking-widest text-blue-400 mb-1 flex items-center gap-2">
+                            <i class="fa-regular fa-clock"></i> Ders Durumu
+                        </h3>
+                        <div class="mt-4">
+                            <div id="lesson-status-giris" class="text-3xl font-black text-white tracking-tight mb-1">DERS İŞLENİYOR</div>
+                            <div class="flex items-baseline gap-2">
+                                <div class="text-sm text-white/60 font-medium">Kalan Süre:</div>
+                                <div id="lesson-timer-giris" class="font-mono text-2xl text-blue-400 font-bold">14:05</div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-white/10 h-1.5 rounded-full mt-4 overflow-hidden">
+                            <div class="h-full bg-blue-500 w-2/3 shadow-[0_0_10px_#3b82f6]"></div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card flex-grow p-6 rounded-3xl flex flex-col">
+                        <h3 class="font-bold text-xs mb-5 uppercase tracking-widest text-white/50 border-b border-white/10 pb-3">
+                            <i class="fa-solid fa-bullhorn mr-2"></i> Önemli Duyurular
+                        </h3>
+                        <div class="space-y-4 overflow-y-auto pr-2" id="announcement-list">
+                            </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-koridor" class="view-section w-full h-full flex-col">
+            <div class="grid grid-cols-12 gap-8 h-full">
+                <div class="col-span-8 flex flex-col gap-6 h-full">
+                    <div class="glass-card p-8 rounded-3xl bg-gradient-to-r from-blue-900/20 to-transparent border-l-4 border-blue-500 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-2">Günün Sözü</div>
+                            <h2 class="text-3xl font-bold text-white italic leading-relaxed">"Başlamak için mükemmel olmak zorunda değilsin, ama mükemmel olmak için başlamak zorundasın."</h2>
+                        </div>
+                        <i class="fa-solid fa-quote-right text-6xl text-white/5"></i>
+                    </div>
+
+                    <div class="glass-card p-8 rounded-3xl flex-grow flex flex-col">
+                         <h3 class="font-bold text-lg mb-6 flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm"><i class="fa-solid fa-user-shield"></i></span>
+                            Nöbetçi Öğretmenler
+                        </h3>
+                        <div class="grid grid-cols-2 gap-4" id="nobetci-grid">
+                            </div>
+                    </div>
+                </div>
+
+                <div class="col-span-4 flex flex-col gap-6 h-full">
+                    <div class="glass-card p-8 rounded-3xl bg-gradient-to-br from-purple-900/20 to-transparent border border-purple-500/30 relative overflow-hidden group">
+                        <div class="absolute -right-10 -top-10 w-40 h-40 bg-purple-500/20 blur-3xl rounded-full group-hover:bg-purple-500/30 transition-all"></div>
+                        <div class="relative z-10">
+                            <div class="w-12 h-12 rounded-xl bg-purple-500 text-white flex items-center justify-center text-xl mb-4 shadow-lg shadow-purple-500/30">
+                                <i class="fa-solid fa-lightbulb"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">Biliyor muydun?</h3>
+                            <p class="text-purple-200 text-sm leading-relaxed">Bir yıldırım düştüğünde ürettiği enerji, 100.000 dilim ekmeği kızartacak kadar güçlüdür. Doğa en büyük enerji kaynağıdır.</p>
+                        </div>
+                    </div>
+
+                    <div class="glass-card p-6 rounded-3xl flex-grow flex flex-col">
+                        <h3 class="font-bold text-xs mb-4 uppercase tracking-widest text-white/50 border-b border-white/10 pb-2">
+                            Yaklaşan Etkinlikler
+                        </h3>
+                        <div class="space-y-4" id="event-list">
+                            </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-sinif" class="view-section w-full h-full flex-col">
+            <div class="glass-card p-8 h-full flex flex-col rounded-3xl border-t-4 border-blue-500">
+                <div class="flex justify-between items-end mb-8 border-b border-white/10 pb-4">
+                    <div>
+                        <h2 class="text-4xl font-black tracking-tight mb-1 text-white">Akademik Akış</h2>
+                        <p class="text-blue-400 font-bold text-xs uppercase tracking-[0.2em] flex items-center gap-2">
+                            <i class="fa-solid fa-layer-group"></i> Sınıf Bazlı Program
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="px-3 py-1 rounded bg-red-500/20 text-red-400 text-xs font-bold border border-red-500/30">Sessiz Olun</span>
+                        <span class="px-3 py-1 rounded bg-blue-500/20 text-blue-400 text-xs font-bold border border-blue-500/30">Ders Başladı</span>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-3 gap-5 flex-grow overflow-y-auto" id="sinif-dersleri">
+                    </div>
+            </div>
+        </div>
+
+    </main>
+
+    <div class="px-8 py-3 bg-school-dark border-t border-white/10 z-20 flex justify-between items-center">
+        <div class="flex-grow overflow-hidden flex items-center relative h-8 w-1/2 mask-image-ticker">
+            <div class="absolute left-0 top-0 bottom-0 w-20 bg-gradient-to-r from-school-dark to-transparent z-10"></div>
+            <div class="absolute right-0 top-0 bottom-0 w-20 bg-gradient-to-l from-school-dark to-transparent z-10"></div>
+            <div id="ticker" class="whitespace-nowrap flex gap-20 text-sm font-medium text-white/70 animate-slide-left">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-circle text-[6px] text-blue-500"></i> Kütüphane saat 17:00'ye kadar açıktır.</span>
+                <span class="flex items-center gap-2"><i class="fa-solid fa-circle text-[6px] text-blue-500"></i> Üniversite tanıtım günleri başvuruları rehberlik servisinde başlamıştır.</span>
+                <span class="flex items-center gap-2"><i class="fa-solid fa-circle text-[6px] text-blue-500"></i> Kayıp eşyalarınızı lütfen danışmaya bildiriniz.</span>
+                <span class="flex items-center gap-2"><i class="fa-solid fa-circle text-[6px] text-blue-500"></i> Okul içi satranç turnuvası finalleri Cuma günü yapılacaktır.</span>
+            </div>
+        </div>
+
+        <div class="flex gap-3">
+            <button id="btn-giris" class="nav-button active px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold uppercase tracking-wider hover:bg-white/10">Giriş</button>
+            <button id="btn-koridor" class="nav-button px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold uppercase tracking-wider hover:bg-white/10">Koridor</button>
+            <button id="btn-sinif" class="nav-button px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold uppercase tracking-wider hover:bg-white/10">Sınıf</button>
+        </div>
+    </div>
+
+    <script>
+        // --- VERİLER ---
+        const schedule = [
+            { start: "08:30", end: "09:10", name: "1. Ders" },
+            { start: "09:10", end: "09:20", name: "Teneffüs" },
+            { start: "09:20", end: "10:00", name: "2. Ders" },
+            { start: "10:00", end: "10:10", name: "Teneffüs" },
+            { start: "10:10", end: "10:50", name: "3. Ders" },
+            { start: "10:50", end: "11:00", name: "Teneffüs" },
+            { start: "11:00", end: "11:40", name: "4. Ders" },
+            { start: "11:40", end: "12:30", name: "Öğle Arası" },
+            { start: "12:30", end: "13:10", name: "5. Ders" },
+            { start: "13:10", end: "14:50", name: "6. Ders" } // Örnek kısaltıldı
+        ];
+
+        // Sınıf Verileri (Akademik Odaklı)
+        const sinifDersleri = [
+            { sinif: "9-A", ders: "Matematik", hoca: "A. Yılmaz", not: "Cetvel Takımı Gerekli", renk: "border-blue-500 text-blue-400 bg-blue-500/5" },
+            { sinif: "9-B", ders: "Fizik", hoca: "L. Aras", not: "Lab. Önlüğü Giyiniz", renk: "border-purple-500 text-purple-400 bg-purple-500/5" },
+            { sinif: "10-A", ders: "Kimya", hoca: "S. Kara", not: "Periyodik Cetvel", renk: "border-emerald-500 text-emerald-400 bg-emerald-500/5" },
+            { sinif: "10-B", ders: "Tarih", hoca: "M. Bilgiç", not: "Ders Kitabı Syf. 80", renk: "border-orange-500 text-orange-400 bg-orange-500/5" },
+            { sinif: "11-A", ders: "Yazılım", hoca: "E. Demir", not: "Laptoplar Hazır Olsun", renk: "border-cyan-500 text-cyan-400 bg-cyan-500/5" },
+            { sinif: "11-B", ders: "Biyoloji", hoca: "D. Deniz", not: "Quiz Var!", renk: "border-red-500 text-red-400 bg-red-500/5" },
+            { sinif: "12-A", ders: "Edebiyat", hoca: "C. Erkin", not: "Kompozisyon Teslimi", renk: "border-yellow-500 text-yellow-400 bg-yellow-500/5" },
+            { sinif: "12-B", ders: "İngilizce", hoca: "J. Smith", not: "Listening Practice", renk: "border-pink-500 text-pink-400 bg-pink-500/5" },
+            { sinif: "12-C", ders: "Coğrafya", hoca: "K. Dağ", not: "Harita Çalışması", renk: "border-indigo-500 text-indigo-400 bg-indigo-500/5" },
+        ];
+
+        // Duyurular (Kısa Bloklar)
+        const announcements = [
+            { title: "Matematik Sınavı", desc: "10. Sınıflar - Yarın 09:00", icon: "fa-calculator", color: "bg-red-500" },
+            { title: "Satranç Kulübü", desc: "Toplantı Kütüphanede - 15:30", icon: "fa-chess-knight", color: "bg-blue-500" },
+            { title: "Tablet Dağıtımı", desc: "9. Sınıflar için Cuma günü", icon: "fa-tablet-screen-button", color: "bg-emerald-500" }
+        ];
+
+        // Etkinlikler (Koridor)
+        const events = [
+            { name: "Robotik Turnuvası", date: "15 Ekim", loc: "Spor Salonu" },
+            { name: "Kariyer Günleri", date: "20 Ekim", loc: "Konferans S." },
+            { name: "Müzik Dinletisi", date: "Cuma", loc: "Bahçe" }
+        ];
+
+        const nobetciler = [
+            { yer: "Zemin Kat", kisi: "Murat Yılmaz" },
+            { yer: "1. Kat", kisi: "Zeynep Demir" },
+            { yer: "2. Kat", kisi: "Caner Erkin" },
+            { yer: "Bahçe", kisi: "Hakan Çalhanoğlu" }
+        ];
+
+        // --- GÖRÜNÜM KONTROLÜ ---
+        const views = ['view-giris', 'view-koridor', 'view-sinif'];
+        const buttons = ['btn-giris', 'btn-koridor', 'btn-sinif'];
+        let currentViewIdx = 0;
+        let rotateInterval;
+
+        function switchView(idx) {
+            const oldView = document.getElementById(views[currentViewIdx]);
+            oldView.classList.add('exiting-view');
+
+            setTimeout(() => {
+                oldView.classList.remove('active-view', 'exiting-view');
+                document.getElementById(buttons[currentViewIdx]).classList.remove('active');
+
+                currentViewIdx = idx;
+                document.getElementById(views[currentViewIdx]).classList.add('active-view');
+                document.getElementById(buttons[currentViewIdx]).classList.add('active');
+            }, 550);
+        }
+
+        buttons.forEach((btn, idx) => {
+            document.getElementById(btn).addEventListener('click', () => {
+                clearInterval(rotateInterval);
+                switchView(idx);
+                startRotation();
+            });
+        });
+
+        function startRotation() {
+            rotateInterval = setInterval(() => {
+                const next = (currentViewIdx + 1) % views.length;
+                switchView(next);
+            }, 10000); // 10 Saniye döngü
+        }
+
+        // --- İÇERİK DOLDURMA ---
+        function initContent() {
+            // Duyurular
+            const annList = document.getElementById('announcement-list');
+            announcements.forEach(a => {
+                annList.innerHTML += `
+                    <div class="flex items-center gap-4 p-3 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors cursor-pointer group">
+                        <div class="w-10 h-10 rounded-lg ${a.color} flex items-center justify-center text-white shadow-lg shadow-${a.color.replace('bg-', '')}/40">
+                            <i class="fa-solid ${a.icon}"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-sm text-white group-hover:text-blue-300 transition-colors">${a.title}</div>
+                            <div class="text-xs text-white/50 font-medium">${a.desc}</div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Etkinlikler
+            const evtList = document.getElementById('event-list');
+            events.forEach(e => {
+                evtList.innerHTML += `
+                    <div class="flex justify-between items-center py-3 border-b border-white/5 last:border-0">
+                        <div>
+                            <div class="font-bold text-white text-sm">${e.name}</div>
+                            <div class="text-[10px] text-white/40 uppercase tracking-wider font-bold"><i class="fa-solid fa-location-dot mr-1"></i> ${e.loc}</div>
+                        </div>
+                        <div class="px-2 py-1 rounded bg-white/10 text-white/80 text-xs font-bold border border-white/10">${e.date}</div>
+                    </div>
+                `;
+            });
+
+            // Nöbetçiler
+            const nobGrid = document.getElementById('nobetci-grid');
+            nobetciler.forEach(n => {
+                nobGrid.innerHTML += `
+                    <div class="bg-white/5 p-4 rounded-xl border border-white/5 flex items-center gap-3">
+                        <div class="w-2 h-2 rounded-full bg-blue-500"></div>
+                        <div>
+                            <div class="text-[10px] text-white/40 uppercase font-bold tracking-wider">${n.yer}</div>
+                            <div class="font-bold text-sm text-white">${n.kisi}</div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Sınıf Dersleri
+            const classGrid = document.getElementById('sinif-dersleri');
+            sinifDersleri.forEach(c => {
+                classGrid.innerHTML += `
+                    <div class="glass-card p-5 border-l-4 ${c.renk} flex flex-col justify-between hover:scale-[1.02] transition-transform">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-2xl font-black opacity-80">${c.sinif}</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider opacity-60 bg-white/10 px-2 py-1 rounded">Ders 3</span>
+                        </div>
+                        <div>
+                            <div class="text-xl font-bold mb-1">${c.ders}</div>
+                            <div class="text-xs opacity-60 font-medium mb-3">${c.hoca}</div>
+                            <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide opacity-80">
+                                <i class="fa-solid fa-circle-info"></i> ${c.not}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // --- ZAMAN & DERS SAYACI ---
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('live-time').innerText = now.toLocaleTimeString('tr-TR', {hour: '2-digit', minute:'2-digit'});
+            document.getElementById('live-date').innerText = now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+            
+            // Basit Sayaç Simülasyonu
+            const totalSeconds = now.getSeconds();
+            const remaining = 60 - totalSeconds;
+            document.getElementById('lesson-timer-giris').innerText = `00:${remaining < 10 ? '0'+remaining : remaining}`;
+        }
+
+        window.onload = () => {
+            initContent();
+            startRotation();
+            setInterval(updateTime, 1000);
+            updateTime();
+        };
+
+    </script>
+</body>
+</html>
